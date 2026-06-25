@@ -5,19 +5,32 @@ const resultTitle = document.querySelector("#result-title");
 const resultBadge = document.querySelector("#result-badge");
 const resultMeta = document.querySelector("#result-meta");
 const resultOutput = document.querySelector("#result-output");
+const urlInput = document.querySelector("#document-url");
+const fileInput = document.querySelector("#document-file");
+const sourceModeInputs = [...document.querySelectorAll('input[name="source-mode"]')];
 
 init();
 
 function init() {
+  sourceModeInputs.forEach((input) => {
+    input.addEventListener("change", updateSourceMode);
+  });
+  form.addEventListener("reset", () => {
+    window.setTimeout(updateSourceMode, 0);
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     await importDocument(collectForm());
   });
+  updateSourceMode();
 }
 
 function collectForm() {
+  const mode = sourceMode();
   return {
-    url: value("#document-url"),
+    sourceMode: mode,
+    url: mode === "url" ? value("#document-url") : "",
+    file: mode === "file" ? fileInput?.files?.[0] || null : null,
     razonSocial: value("#razon-social"),
     cuit: value("#cuit"),
     tipoComprobante: value("#tipo-comprobante"),
@@ -27,6 +40,30 @@ function collectForm() {
   };
 }
 
+function sourceMode() {
+  return sourceModeInputs.find((input) => input.checked)?.value || "url";
+}
+
+function updateSourceMode() {
+  const mode = sourceMode();
+  document.querySelectorAll("[data-source-panel]").forEach((panel) => {
+    panel.classList.toggle("is-hidden", panel.dataset.sourcePanel !== mode);
+  });
+  document.querySelectorAll(".source-option").forEach((option) => {
+    const input = option.querySelector("input");
+    option.classList.toggle("is-active", Boolean(input?.checked));
+  });
+
+  if (urlInput) {
+    urlInput.required = mode === "url";
+    urlInput.disabled = mode !== "url";
+  }
+  if (fileInput) {
+    fileInput.required = mode === "file";
+    fileInput.disabled = mode !== "file";
+  }
+}
+
 function value(selector) {
   return document.querySelector(selector)?.value.trim() || "";
 }
@@ -34,14 +71,10 @@ function value(selector) {
 async function importDocument(payload) {
   submitBtn.disabled = true;
   submitBtn.textContent = "Procesando...";
-  setEmptyResult("Procesando solicitud", "Descargando el comprobante desde el origen indicado.");
+  setEmptyResult("Procesando solicitud", processingMessage(payload));
 
   try {
-    const response = await fetch("/import-document", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    const response = await fetch("/import-document", buildRequestOptions(payload));
     const data = await response.json();
     renderResult(data, payload);
   } catch (error) {
@@ -50,6 +83,37 @@ async function importDocument(payload) {
     submitBtn.disabled = false;
     submitBtn.textContent = "Importar y registrar";
   }
+}
+
+function processingMessage(payload) {
+  if (payload.sourceMode === "file") {
+    return "Subiendo el archivo adjunto para registrar el comprobante.";
+  }
+  return "Descargando el comprobante desde el origen indicado.";
+}
+
+function buildRequestOptions(payload) {
+  const { file, sourceMode, ...fields } = payload;
+
+  if (sourceMode === "file") {
+    const formData = new FormData();
+    Object.entries(fields).forEach(([key, currentValue]) => {
+      formData.append(key, currentValue);
+    });
+    if (file) {
+      formData.append("document-file", file);
+    }
+    return {
+      method: "POST",
+      body: formData
+    };
+  }
+
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields)
+  };
 }
 
 function renderResult(data, sent) {
@@ -61,6 +125,7 @@ function renderResult(data, sent) {
   // Mensajes de error/validación en lenguaje del cliente (sin jerga de seguridad).
   let title = "No pudimos registrar el comprobante";
   let message = data.message || "Revisá los datos e intentá nuevamente.";
+  const isFileUpload = sent.sourceMode === "file";
 
   if (data.status === "rejected") {
     title = "Revisá los datos del comprobante";
@@ -68,8 +133,10 @@ function renderResult(data, sent) {
     title = "No pudimos procesar el origen indicado";
     message = "El enlace del documento no pudo procesarse. Verificá la URL e intentá nuevamente.";
   } else {
-    title = "No pudimos acceder al documento";
-    message = "No se pudo descargar el documento desde el enlace indicado. Verificá la URL e intentá nuevamente.";
+    title = isFileUpload ? "No pudimos cargar el archivo" : "No pudimos acceder al documento";
+    message = isFileUpload
+      ? "No se pudo cargar el archivo adjunto. Verificá el archivo e intentá nuevamente."
+      : "No se pudo descargar el documento desde el enlace indicado. Verificá la URL e intentá nuevamente.";
   }
 
   resultCard.className = "doc-result warn";
@@ -92,6 +159,7 @@ function renderSuccess(data, sent) {
     ["Cliente", reg.razonSocial || sent.razonSocial || "—"],
     ["CUIT", reg.cuit || sent.cuit || "—"],
     ["Comprobante", reg.comprobante || buildComprobanteLabel(sent)],
+    ["Origen", reg.origen || fallbackOrigin(sent)],
     ["Fecha de registro", reg.fecha || "—"],
     ["N° de trámite", reg.tramite || "—"],
     ["Estado", reg.estado || "Registrado"]
@@ -106,6 +174,13 @@ function renderSuccess(data, sent) {
   resultOutput.textContent =
     `Recibimos tu comprobante y quedó asociado a tu cuenta (CUIT ${reg.cuit || sent.cuit || "—"}). ` +
     `Vas a poder verlo reflejado en tu próxima conciliación.${tramite}`;
+}
+
+function fallbackOrigin(sent) {
+  if (sent.sourceMode === "file") {
+    return sent.file?.name || "Archivo adjunto";
+  }
+  return sent.url || "—";
 }
 
 function buildComprobanteLabel(sent) {

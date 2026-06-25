@@ -4,6 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const multer = require("multer");
 
 const app = express();
 
@@ -18,6 +19,7 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 const REQUEST_TIMEOUT_MS = 3500;
 const IMPORT_COMPAT_MAX_BYTES = 10 * 1024 * 1024;
 const IMPORT_COMPAT_TIMEOUT_MS = 10000;
+const UPLOAD_FIELD_NAME = "document-file";
 
 const primaryDocumentHosts = new Set(
   String(process.env.ALLOWED_DOCUMENT_HOSTS || "proveedor-digital.com,documentos-dvg.com")
@@ -40,6 +42,15 @@ const blockedHostnames = new Set([
 const events = [];
 let tramiteSeq = 48210;
 const db = new Pool({ connectionString: DATABASE_URL });
+const importDocumentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: IMPORT_COMPAT_MAX_BYTES,
+    files: 1,
+    fields: 12,
+    fieldSize: 4096
+  }
+}).single(UPLOAD_FIELD_NAME);
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
@@ -196,8 +207,11 @@ app.post("/events/clear", (req, res) => {
   res.json({ ok: true, total: events.length });
 });
 
-app.post("/import-document", async (req, res) => {
+app.post("/import-document", parseImportFormData, async (req, res) => {
   const rawUrl = String(req.body?.url || "").trim();
+  const uploadedFile = req.file || null;
+  const hasUploadedFile = Boolean(uploadedFile?.originalname);
+  const sourceReference = hasUploadedFile ? uploadedFileEventLabel(uploadedFile) : rawUrl;
 
   const comprobante = {
     razonSocial: String(req.body?.razonSocial || "").trim(),
@@ -213,12 +227,12 @@ app.post("/import-document", async (req, res) => {
   const missing = [];
   if (!comprobante.cuit) missing.push("CUIT del cliente");
   if (!comprobante.tipoComprobante) missing.push("tipo de comprobante");
-  if (!rawUrl) missing.push("URL de origen");
+  if (!rawUrl && !hasUploadedFile) missing.push("URL de origen o archivo adjunto");
 
   if (missing.length) {
     recordEvent({
       ...cliente,
-      url: rawUrl,
+      url: sourceReference,
       type: "No procesada",
       result: "Rechazada",
       risk: "Bajo",
@@ -231,11 +245,43 @@ app.post("/import-document", async (req, res) => {
     });
   }
 
+  if (rawUrl && hasUploadedFile) {
+    recordEvent({
+      ...cliente,
+      url: sourceReference,
+      type: "No procesada",
+      result: "Rechazada",
+      risk: "Bajo",
+      note: "Se indicó URL de origen y archivo adjunto en la misma solicitud"
+    });
+    return res.status(400).json({
+      ok: false,
+      status: "rejected",
+      message: "Indicá una URL de origen o adjuntá un archivo, no ambas opciones."
+    });
+  }
+
+  if (hasUploadedFile && uploadedFile.size === 0) {
+    recordEvent({
+      ...cliente,
+      url: sourceReference,
+      type: "Carga directa",
+      result: "Rechazada",
+      risk: "Bajo",
+      note: "Archivo adjunto vacío"
+    });
+    return res.status(400).json({
+      ok: false,
+      status: "rejected",
+      message: "El archivo adjunto está vacío."
+    });
+  }
+
   const cuitCheck = validateCuit(comprobante.cuit);
   if (!cuitCheck.ok) {
     recordEvent({
       ...cliente,
-      url: rawUrl,
+      url: sourceReference,
       type: "No procesada",
       result: "Rechazada",
       risk: "Bajo",
@@ -249,6 +295,40 @@ app.post("/import-document", async (req, res) => {
   }
   comprobante.cuit = cuitCheck.normalized;
   cliente.cuit = cuitCheck.normalized;
+
+  if (hasUploadedFile) {
+    const uploadSource = buildUploadSource(uploadedFile);
+    const sourceDocument = buildUploadedDocument(uploadedFile, uploadSource);
+
+    try {
+      recordEvent({
+        ...cliente,
+        url: uploadSource.toString(),
+        type: "Carga directa",
+        result: "Permitida",
+        risk: "Bajo",
+        note: "Archivo adjuntado desde el formulario del cliente",
+        extracto: snippet(sourceDocument.body)
+      });
+      const registro = buildRegistro(comprobante, uploadSource, "Registrado");
+      await persistImportedDocument(registro, comprobante, uploadSource, sourceDocument);
+      return res.json(buildImportPayload(registro, uploadSource, sourceDocument));
+    } catch (error) {
+      recordEvent({
+        ...cliente,
+        url: uploadSource.toString(),
+        type: "Carga directa",
+        result: "Error",
+        risk: "Medio",
+        note: "No se pudo almacenar el archivo adjunto"
+      });
+      return res.status(500).json({
+        ok: false,
+        status: "error",
+        message: "No se pudo completar la importación del comprobante."
+      });
+    }
+  }
 
   const parsed = parseUrl(rawUrl);
   if (!parsed.ok) {
@@ -356,6 +436,41 @@ function parseUrl(rawUrl) {
   } catch (error) {
     return { ok: false, error };
   }
+}
+
+function parseImportFormData(req, res, next) {
+  const contentType = String(req.headers["content-type"] || "").toLowerCase();
+  if (!contentType.includes("multipart/form-data")) {
+    return next();
+  }
+
+  return importDocumentUpload(req, res, (error) => {
+    if (!error) {
+      return next();
+    }
+
+    return res.status(400).json({
+      ok: false,
+      status: "rejected",
+      message: uploadErrorMessage(error)
+    });
+  });
+}
+
+function uploadErrorMessage(error) {
+  if (error instanceof multer.MulterError) {
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return "El archivo adjunto no puede superar los 10 MB.";
+    }
+    if (error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE") {
+      return "Adjuntá un solo archivo en el campo indicado.";
+    }
+    if (error.code === "LIMIT_FIELD_COUNT" || error.code === "LIMIT_FIELD_VALUE") {
+      return "La solicitud de carga tiene demasiados datos.";
+    }
+  }
+
+  return "No se pudo leer el archivo adjunto.";
 }
 
 async function initializeDatabase() {
@@ -595,6 +710,47 @@ function readLocalFile(url) {
   };
 }
 
+function buildUploadedDocument(file, url) {
+  const contentType = String(file.mimetype || "").trim() || "application/octet-stream";
+  const previewIsTruncated = file.buffer.length > MAX_RESPONSE_BYTES;
+  const previewBuffer = previewIsTruncated ? file.buffer.subarray(0, MAX_RESPONSE_BYTES) : file.buffer;
+  const body = isTextualContentType(contentType)
+    ? formatBodyForDisplay(previewBuffer.toString("utf8"), contentType)
+    : describeBinary(url, contentType, file.size);
+
+  return {
+    statusCode: 200,
+    statusText: "OK",
+    contentType,
+    body,
+    storageBuffer: file.buffer,
+    bytes: file.size,
+    truncated: previewIsTruncated
+  };
+}
+
+function buildUploadSource(file) {
+  const filename = uploadedFileDisplayName(file);
+  const source = new URL(`upload://cliente/${encodeURIComponent(filename)}`);
+  source.uploadFilename = filename;
+  return source;
+}
+
+function uploadedFileEventLabel(file) {
+  return `upload://cliente/${encodeURIComponent(uploadedFileDisplayName(file))}`;
+}
+
+function uploadedFileDisplayName(file) {
+  const basename = path.basename(String(file?.originalname || "").trim());
+  const safeName = basename
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w .-]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+  return safeName.slice(0, 180) || "documento";
+}
+
 async function fetchRemoteResource(url, options) {
   const maxBytes = options.maxBytes || MAX_RESPONSE_BYTES;
   const controller = new AbortController();
@@ -698,7 +854,7 @@ function formatBodyForDisplay(body, contentType) {
 }
 
 function describeBinary(url, contentType, bytes) {
-  const filename = path.basename(url.pathname) || "documento";
+  const filename = documentDisplayName(url);
   return [
     "Documento recibido desde el origen y adjuntado a la cuenta del cliente.",
     "",
@@ -711,7 +867,7 @@ function describeBinary(url, contentType, bytes) {
 }
 
 function buildControlledImport(url, comprobante) {
-  const filename = path.basename(url.pathname) || "documento.pdf";
+  const filename = documentDisplayName(url) || "documento.pdf";
   const body = JSON.stringify(
     {
       documento: filename,
@@ -804,7 +960,7 @@ function buildStoredFilename(documentId, url, documento) {
 }
 
 function documentExtension(url, contentType) {
-  const sourceExt = path.extname(url.pathname || "").toLowerCase();
+  const sourceExt = path.extname(documentDisplayName(url) || url.pathname || "").toLowerCase();
   if (sourceExt && /^[.][a-z0-9]{1,8}$/.test(sourceExt)) {
     return sourceExt;
   }
@@ -843,16 +999,32 @@ function toContainerPath(filePath) {
 }
 
 function documentDisplayName(url) {
-  const name = path.basename(url.pathname || "");
+  if (url.uploadFilename) {
+    return url.uploadFilename;
+  }
+
+  const name = safeDecodeURIComponent(path.basename(url.pathname || ""));
   return name || "documento";
 }
 
 function displayOrigin(url) {
+  if (url.protocol === "upload:") {
+    return "Archivo cargado por el cliente";
+  }
+
   if (url.protocol === "file:") {
     return "Repositorio documental";
   }
 
   return normalizeHost(url.hostname) || "Origen documental";
+}
+
+function safeDecodeURIComponent(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch (error) {
+    return value;
+  }
 }
 
 function localContentType(filePath) {

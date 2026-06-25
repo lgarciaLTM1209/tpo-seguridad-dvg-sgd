@@ -36,7 +36,7 @@
             <span class="sub">Los campos marcados con <span class="req">*</span> son obligatorios</span>
           </div>
           <div class="box-b">
-            <form id="import-form" autocomplete="off">
+            <form id="import-form" autocomplete="off" enctype="multipart/form-data">
               <fieldset>
                 <legend>Datos del cliente</legend>
                 <div class="grid2">
@@ -82,6 +82,19 @@
                     <input id="fecha-emision" name="fecha-emision" type="date" />
                   </div>
                   <div class="field col-2">
+                    <label>Origen del documento <span class="req">*</span></label>
+                    <div class="source-switch" role="radiogroup" aria-label="Origen del documento">
+                      <label class="source-option is-active">
+                        <input type="radio" name="source-mode" value="url" checked />
+                        <span>URL</span>
+                      </label>
+                      <label class="source-option">
+                        <input type="radio" name="source-mode" value="file" />
+                        <span>Archivo</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="field col-2" data-source-panel="url">
                     <label for="document-url">URL de origen del documento <span class="req">*</span></label>
                     <input
                       id="document-url"
@@ -94,6 +107,16 @@
                       Enlace al comprobante publicado por tu portal de facturación electrónica. El servidor lo descarga y lo adjunta a la
                       cuenta indicada.
                     </span>
+                  </div>
+                  <div class="field col-2 is-hidden" data-source-panel="file">
+                    <label for="document-file">Archivo del documento <span class="req">*</span></label>
+                    <input
+                      id="document-file"
+                      name="document-file"
+                      type="file"
+                      accept=".pdf,.txt,.csv,.json,.html,.htm,image/*,application/pdf"
+                    />
+                    <span class="hint">Seleccioná el comprobante desde tu equipo. Tamaño máximo: 10 MB.</span>
                   </div>
                 </div>
               </fieldset>
