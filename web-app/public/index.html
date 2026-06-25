@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DVG Servicios SRL · Portal de Clientes - Ingreso de comprobantes</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <span class="logo"><img src="/logo.svg" alt="DVG Servicios SRL" /></span>
+        <div class="brand-text">
+          <strong>DVG Servicios SRL</strong>
+          <span>Portal de Clientes · Gestión Documental</span>
+        </div>
+      </div>
+      <div class="session">
+        <div>Atención al cliente</div>
+        <div>+54 11 4717-3426 · soporte@dvg.com.ar</div>
+      </div>
+    </div>
+
+    <div class="app">
+      <main class="content">
+        <p class="crumbs">Portal de Clientes &nbsp;›&nbsp; Gestión Documental &nbsp;›&nbsp; <b>Ingreso de comprobante</b></p>
+
+        <h1 class="page-title">
+          Ingreso y registro de comprobantes
+          <small>Importá tus comprobantes comerciales e indicá el CUIT de tu empresa para asociarlos a tu cuenta.</small>
+        </h1>
+
+        <section class="box">
+          <div class="box-h">
+            <span>Nuevo comprobante</span>
+            <span class="sub">Los campos marcados con <span class="req">*</span> son obligatorios</span>
+          </div>
+          <div class="box-b">
+            <form id="import-form" autocomplete="off">
+              <fieldset>
+                <legend>Datos del cliente</legend>
+                <div class="grid2">
+                  <div class="field">
+                    <label for="razon-social">Razón social</label>
+                    <input id="razon-social" name="razon-social" type="text" placeholder="Ej.: Andina Obras S.A." />
+                  </div>
+                  <div class="field">
+                    <label for="cuit">CUIT de tu empresa <span class="req">*</span></label>
+                    <input id="cuit" name="cuit" type="text" inputmode="numeric" placeholder="30-71234567-1" required />
+                    <span class="hint">Formato XX-XXXXXXXX-X. Se valida el dígito verificador.</span>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Datos del comprobante</legend>
+                <div class="grid2">
+                  <div class="field">
+                    <label for="tipo-comprobante">Tipo de comprobante <span class="req">*</span></label>
+                    <select id="tipo-comprobante" name="tipo-comprobante" required>
+                      <option value="">— Seleccione —</option>
+                      <option value="Factura A">Factura A</option>
+                      <option value="Factura B">Factura B</option>
+                      <option value="Factura C">Factura C</option>
+                      <option value="Nota de Crédito A">Nota de Crédito A</option>
+                      <option value="Nota de Débito A">Nota de Débito A</option>
+                      <option value="Recibo X">Recibo X</option>
+                      <option value="Orden de Compra">Orden de Compra</option>
+                      <option value="Estado de Cuenta">Estado de Cuenta</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="punto-venta">Punto de venta</label>
+                    <input id="punto-venta" name="punto-venta" type="text" inputmode="numeric" placeholder="0001" maxlength="5" />
+                  </div>
+                  <div class="field">
+                    <label for="numero">Número de comprobante</label>
+                    <input id="numero" name="numero" type="text" inputmode="numeric" placeholder="00000123" maxlength="8" />
+                  </div>
+                  <div class="field">
+                    <label for="fecha-emision">Fecha de emisión</label>
+                    <input id="fecha-emision" name="fecha-emision" type="date" />
+                  </div>
+                  <div class="field col-2">
+                    <label for="document-url">URL de origen del documento <span class="req">*</span></label>
+                    <input
+                      id="document-url"
+                      name="document-url"
+                      type="url"
+                      placeholder="http://proveedor-digital.com:5000/factura123.pdf"
+                      required
+                    />
+                    <span class="hint">
+                      Enlace al comprobante publicado por tu portal de facturación electrónica. El servidor lo descarga y lo adjunta a la
+                      cuenta indicada.
+                    </span>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="actions">
+                <span class="hint">Revisá que los datos del comprobante sean correctos antes de registrarlo.</span>
+                <span class="spacer"></span>
+                <button type="reset" class="btn">Limpiar</button>
+                <button type="submit" class="btn-primary" id="submit-btn">Importar y registrar</button>
+              </div>
+            </form>
+
+            <div id="result" class="doc-result is-empty">
+              <div class="doc-head">
+                <span class="ttl" id="result-title">Sin actividad</span>
+                <span class="badge gray" id="result-badge">En espera</span>
+              </div>
+              <div class="doc-meta is-hidden" id="result-meta"></div>
+              <pre id="result-output">El resultado de la importación se mostrará en este panel.</pre>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>© 2010 DVG Servicios SRL · CUIT 30-71035868-7 · Todos los derechos reservados.</span>
+      <span><span class="v">Portal de Clientes v2.4.1</span> · Atención al cliente: +54 11 4717-3426 · soporte@dvg.com.ar</span>
+    </footer>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

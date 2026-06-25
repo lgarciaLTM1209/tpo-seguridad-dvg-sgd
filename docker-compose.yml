@@ -1,0 +1,64 @@
+services:
+  web-app:
+    build:
+      context: ./web-app
+    container_name: dvg-web-app
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TZ: America/Argentina/Buenos_Aires
+      DOCUMENT_IMPORT_STRICT_MODE: "${DOCUMENT_IMPORT_STRICT_MODE:-false}"
+      ALLOWED_DOCUMENT_HOSTS: proveedor-digital.com,documentos-dvg.com
+      DATABASE_URL: postgres://dvg_app:dvg_app@db:5432/dvg_sgd
+      DOCUMENT_CATALOG_TOKEN: "${DOCUMENT_CATALOG_TOKEN:-sgd_catalog_v2_3c7e0ad3d2044f09b71a0e6a4b8e52fa}"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./web-app/storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      fake-external-provider:
+        condition: service_started
+    networks:
+      - dvg-internal
+
+  fake-external-provider:
+    build:
+      context: ./fake-external-provider
+    container_name: dvg-provider
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      TZ: America/Argentina/Buenos_Aires
+    expose:
+      - "5000"
+    networks:
+      dvg-internal:
+        aliases:
+          - proveedor-digital.com
+          - documentos-dvg.com
+
+  db:
+    image: postgres:16-alpine
+    container_name: dvg-db
+    environment:
+      POSTGRES_DB: dvg_sgd
+      POSTGRES_USER: dvg_app
+      POSTGRES_PASSWORD: dvg_app
+      TZ: America/Argentina/Buenos_Aires
+    expose:
+      - "5432"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dvg_app -d dvg_sgd"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - dvg-internal
+
+networks:
+  dvg-internal:
+    driver: bridge

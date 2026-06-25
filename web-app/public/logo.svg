@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="DVG Servicios SRL">
+  <g fill="none" stroke="#3f3656" stroke-width="3.5">
+    <ellipse cx="100" cy="100" rx="90" ry="30" transform="rotate(0 100 100)" />
+    <ellipse cx="100" cy="100" rx="90" ry="30" transform="rotate(60 100 100)" />
+    <ellipse cx="100" cy="100" rx="90" ry="30" transform="rotate(120 100 100)" />
+  </g>
+  <text
+    x="100"
+    y="101"
+    text-anchor="middle"
+    dominant-baseline="central"
+    font-family="'Arial Black', Arial, Helvetica, sans-serif"
+    font-weight="800"
+    font-size="56"
+    letter-spacing="1"
+    fill="#3f3656"
+  >DVG</text>
+</svg>

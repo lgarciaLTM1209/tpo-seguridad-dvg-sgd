@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DVG Servicios SRL · Centro de Operaciones</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <span class="logo"><img src="/logo.svg" alt="DVG Servicios SRL" /></span>
+        <div class="brand-text">
+          <strong>DVG Servicios SRL</strong>
+          <span>Centro de Operaciones · Monitoreo de Seguridad</span>
+        </div>
+      </div>
+      <div class="session">
+        <div>Acceso interno</div>
+        <div>Monitoreo en tiempo real</div>
+      </div>
+    </div>
+
+    <div class="app">
+      <main class="content">
+        <p class="crumbs">Uso interno &nbsp;›&nbsp; Seguridad &nbsp;›&nbsp; <b>Centro de Operaciones</b></p>
+
+        <h1 class="page-title">
+          Centro de Operaciones — Monitoreo de Seguridad
+          <small>Registro de actividad del canal de importación documental y estado de los controles aplicados.</small>
+        </h1>
+
+        <div class="statbar">
+          <div class="stat ok">
+            <span class="k">Eventos permitidos</span>
+            <span class="v" id="kpi-ok">0</span>
+          </div>
+          <div class="stat warn">
+            <span class="k">Bloqueados / anómalos</span>
+            <span class="v" id="kpi-block">0</span>
+          </div>
+          <div class="stat">
+            <span class="k">Riesgo alto</span>
+            <span class="v" id="kpi-alto">0</span>
+          </div>
+          <div class="stat">
+            <span class="k">Última actualización</span>
+            <span class="v" id="kpi-update" style="font-size: 13px">—</span>
+          </div>
+        </div>
+
+        <section class="box">
+          <div class="box-h">
+            <span>Actividad del canal documental</span>
+            <button id="clear-events" class="btn-ghost" type="button">Limpiar registro</button>
+          </div>
+          <div class="box-b">
+            <div class="table-wrap">
+              <table class="grid-table">
+                <thead>
+                  <tr>
+                    <th>Fecha y hora</th>
+                    <th>Cliente / CUIT</th>
+                    <th>URL solicitada</th>
+                    <th>Tipo</th>
+                    <th>Resultado</th>
+                    <th>Riesgo</th>
+                    <th>Observación</th>
+                    <th>Contenido recibido (extracto)</th>
+                  </tr>
+                </thead>
+                <tbody id="events-body">
+                  <tr class="empty-row"><td colspan="8">Sin eventos registrados.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="box">
+          <div class="box-h">
+            <span>Controles de seguridad aplicados</span>
+            <span class="badge blue">Defensa por capas</span>
+          </div>
+          <div class="box-b">
+            <div class="controls">
+              <span class="ctl"><span class="dot"></span> Validación estricta de URLs</span>
+              <span class="ctl"><span class="dot"></span> Lista blanca de dominios</span>
+              <span class="ctl"><span class="dot"></span> Bloqueo de IPs privadas y loopback</span>
+              <span class="ctl"><span class="dot"></span> Segmentación de red (Docker)</span>
+              <span class="ctl"><span class="dot"></span> Reglas de firewall restrictivas</span>
+              <span class="ctl"><span class="dot"></span> DMZ para servicios públicos</span>
+              <span class="ctl"><span class="dot"></span> Monitoreo y registro de eventos</span>
+              <span class="ctl"><span class="dot"></span> Timeout y límite de respuesta</span>
+              <span class="ctl"><span class="dot"></span> Bloqueo de credenciales en URL</span>
+              <span class="ctl"><span class="dot"></span> Principio de mínimo privilegio</span>
+              <span class="ctl"><span class="dot"></span> Alertas ante solicitudes anómalas</span>
+              <span class="ctl"><span class="dot"></span> Sin seguimiento de redirecciones</span>
+            </div>
+            <div class="note-box">
+              El acceso a recursos internos desde el canal de importación se considera <b>anomalía de seguridad</b>. En el perfil reforzado
+              estas solicitudes se bloquean y quedan asentadas con riesgo alto para su revisión.
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>© 2026 DVG Servicios SRL · Uso interno</span>
+      <span><span class="v">Centro de Operaciones v2.4.1</span> · Soporte TI: int. 4120</span>
+    </footer>
+
+    <script src="/ops.js" defer></script>
+  </body>
+</html>

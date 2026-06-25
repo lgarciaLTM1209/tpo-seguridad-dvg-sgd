@@ -1,0 +1,16 @@
+{
+  "name": "dvg-fake-external-provider",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Approved document provider for DVG portal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

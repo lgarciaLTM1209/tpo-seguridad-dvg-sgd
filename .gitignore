@@ -1,0 +1,11 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+.env
+__pycache__/
+.claude/
+tmp/
+coverage/
+dist/
+build/
+web-app/storage/comprobantes/importados/
